@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import Mock
 
 from flwr.common import Context, typing
+from flwr.common.inflatable import get_all_nested_objects, get_object_tree
 from flwr.common.message import make_message
 from flwr.common.serde import fab_to_proto, message_to_proto
 from flwr.common.serde_test import RecordMaker
@@ -53,6 +54,8 @@ class TestClientAppIoServicer(unittest.TestCase):
             metadata=self.maker.metadata(),
             content=self.maker.recorddict(3, 2, 1),
         )
+        # The message ID (its own object ID) is not part of the deflated message
+        mock_message.metadata.__dict__["_message_id"] = mock_message.object_id
         mock_fab = typing.Fab(
             hash_str="abc123#$%",
             content=b"\xf3\xf5\xf8\x98",
@@ -62,8 +65,19 @@ class TestClientAppIoServicer(unittest.TestCase):
             run=ProtoRun(run_id=61016, fab_id="mock/mock", fab_version="v1.0.0"),
             fab=fab_to_proto(mock_fab),
         )
+        # Mock an object store holding all nested objects of the message
+        mock_object_store = {
+            object_id: obj.deflate()
+            for object_id, obj in get_all_nested_objects(mock_message).items()
+        }
         self.mock_stub.PullMessage.return_value = PullAppMessagesResponse(
-            messages_list=[message_to_proto(mock_message)]
+            messages_list=[message_to_proto(mock_message)],
+            message_object_trees=[get_object_tree(mock_message)],
+        )
+        self.mock_stub.PullObject.side_effect = lambda req: Mock(
+            object_found=True,
+            object_available=True,
+            object_content=mock_object_store[req.object_id],
         )
         self.mock_stub.PullClientAppInputs.return_value = mock_response
 
