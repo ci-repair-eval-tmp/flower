@@ -24,6 +24,7 @@ import grpc
 
 from flwr.common import ConfigRecord, Message
 from flwr.common.constant import SUPERLINK_NODE_ID, Status
+from flwr.common.inflatable import get_object_id
 from flwr.common.logger import log
 from flwr.common.serde import (
     context_from_proto,
@@ -43,6 +44,12 @@ from flwr.proto.fab_pb2 import GetFabRequest, GetFabResponse  # pylint: disable=
 from flwr.proto.log_pb2 import (  # pylint: disable=E0611
     PushLogsRequest,
     PushLogsResponse,
+)
+from flwr.proto.message_pb2 import (  # pylint: disable=E0611
+    PullObjectRequest,
+    PullObjectResponse,
+    PushObjectRequest,
+    PushObjectResponse,
 )
 from flwr.proto.node_pb2 import Node  # pylint: disable=E0611
 from flwr.proto.run_pb2 import (  # pylint: disable=E0611
@@ -361,6 +368,40 @@ class ServerAppIoServicer(serverappio_pb2_grpc.ServerAppIoServicer):
             for run_id, run_status in run_statuses.items()
         }
         return GetRunStatusResponse(run_status_dict=run_status_dict)
+
+    def PushObject(
+        self, request: PushObjectRequest, context: grpc.ServicerContext
+    ) -> PushObjectResponse:
+        """Push an object."""
+        log(DEBUG, "ServerAppIoServicer.PushObject")
+
+        # Verify that the object ID matches the object content
+        _raise_if(
+            validation_error=request.object_id != get_object_id(request.object_content),
+            request_name="PushObject",
+            detail=f"Object ID ({request.object_id}) doesn't match content",
+        )
+
+        # Store object in Ffs
+        ffs: Ffs = self.ffs_factory.ffs()
+        ffs.put(request.object_content, {})
+
+        return PushObjectResponse()
+
+    def PullObject(
+        self, request: PullObjectRequest, context: grpc.ServicerContext
+    ) -> PullObjectResponse:
+        """Pull an object."""
+        log(DEBUG, "ServerAppIoServicer.PullObject")
+
+        # Retrieve object from Ffs
+        ffs: Ffs = self.ffs_factory.ffs()
+        if result := ffs.get(request.object_id):
+            return PullObjectResponse(
+                object_id=request.object_id, object_content=result[0]
+            )
+
+        raise ValueError(f"Found no object with ID: {request.object_id}")
 
 
 def _raise_if(validation_error: bool, request_name: str, detail: str) -> None:
