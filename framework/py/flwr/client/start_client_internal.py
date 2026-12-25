@@ -90,7 +90,7 @@ def _check_actionable_client(
 # pylint: disable=too-many-branches
 # pylint: disable=too-many-locals
 # pylint: disable=too-many-statements
-def start_client_internal(
+def start_client_internal(  # pylint: disable=too-many-arguments  # pylint: disable=too-many-arguments
     *,
     server_address: str,
     node_config: UserConfig,
