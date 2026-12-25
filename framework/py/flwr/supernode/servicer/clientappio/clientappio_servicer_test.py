@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import Mock
 
 from flwr.common import Context, typing
+from flwr.common.inflatable import get_all_nested_objects, get_object_tree
 from flwr.common.message import make_message
 from flwr.common.serde import fab_to_proto, message_to_proto
 from flwr.common.serde_test import RecordMaker
@@ -27,7 +28,11 @@ from flwr.proto.appio_pb2 import (  # pylint:disable=E0611
     PullAppMessagesResponse,
     PushAppOutputsResponse,
 )
-from flwr.proto.message_pb2 import Context as ProtoContext  # pylint:disable=E0611
+from flwr.proto.message_pb2 import (  # pylint:disable=E0611
+    Context as ProtoContext,
+    PullObjectRequest,
+    PullObjectResponse,
+)
 from flwr.proto.run_pb2 import Run as ProtoRun  # pylint:disable=E0611
 from flwr.supernode.runtime.run_clientapp import (
     pull_clientappinputs,
@@ -62,8 +67,21 @@ class TestClientAppIoServicer(unittest.TestCase):
             run=ProtoRun(run_id=61016, fab_id="mock/mock", fab_version="v1.0.0"),
             fab=fab_to_proto(mock_fab),
         )
+        # Prepare a mock object store to serve `PullObject` requests
+        object_tree = get_object_tree(mock_message)
+        all_objects = get_all_nested_objects(mock_message)
+
+        def pull_object(request: PullObjectRequest) -> PullObjectResponse:
+            return PullObjectResponse(
+                object_content=all_objects[request.object_id].deflate(),
+                object_found=True,
+                object_available=True,
+            )
+
+        self.mock_stub.PullObject.side_effect = pull_object
         self.mock_stub.PullMessage.return_value = PullAppMessagesResponse(
-            messages_list=[message_to_proto(mock_message)]
+            messages_list=[message_to_proto(mock_message)],
+            message_object_trees=[object_tree],
         )
         self.mock_stub.PullClientAppInputs.return_value = mock_response
 
@@ -72,6 +90,8 @@ class TestClientAppIoServicer(unittest.TestCase):
 
         # Assert
         self.mock_stub.PullClientAppInputs.assert_called_once()
+        self.mock_stub.PullObject.assert_called()
+        self.mock_stub.ConfirmMessageReceived.assert_called_once()
         self.assertEqual(len(message.content.array_records), 3)
         self.assertEqual(len(message.content.metric_records), 2)
         self.assertEqual(len(message.content.config_records), 1)
