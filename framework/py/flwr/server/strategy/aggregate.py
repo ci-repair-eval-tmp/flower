@@ -55,7 +55,7 @@ def aggregate_inplace(results: list[tuple[ClientProxy, FitRes]]) -> NDArrays:
     def _try_inplace(
         x: NDArray, y: Union[NDArray, np.float64], np_binary_op: np.ufunc
     ) -> NDArray:
-        return (  # type: ignore[no-any-return]
+        return (
             np_binary_op(x, y, out=x)
             if np.can_cast(y, x.dtype, casting="same_kind")
             else np_binary_op(x, np.array(y, x.dtype), out=x)
@@ -108,22 +108,26 @@ def aggregate_krum(
 
     # For each client, take the n-f-2 closest parameters vectors
     num_closest = max(1, len(weights) - num_malicious - 2)
-    closest_indices = []
+    closest_indices: list[list[int]] = []
     for distance in distance_matrix:
         closest_indices.append(
-            np.argsort(distance)[1 : num_closest + 1].tolist()  # noqa: E203
+            np.argsort(distance)[  # type: ignore[index]
+                1 : num_closest + 1  # noqa: E203
+            ].tolist()
         )
 
     # Compute the score for each client, that is the sum of the distances
     # of the n-f-2 closest parameters vectors
     scores = [
-        np.sum(distance_matrix[i, closest_indices[i]])
+        np.sum(distance_matrix[i, closest_indices[i]])  # type: ignore[index]
         for i in range(len(distance_matrix))
     ]
 
     if to_keep > 0:
         # Choose to_keep clients and return their average (MultiKrum)
-        best_indices = np.argsort(scores)[::-1][len(scores) - to_keep :]  # noqa: E203
+        best_indices = np.argsort(scores)[::-1][  # type: ignore[index]
+            len(scores) - to_keep :  # noqa: E203
+        ]
         best_results = [results[i] for i in best_indices]
         return aggregate(best_results)
 
@@ -226,16 +230,19 @@ def aggregate_qffl(
 ) -> NDArrays:
     """Compute weighted average based on Q-FFL paper."""
     demominator: float = np.sum(np.asarray(hs_fll))
-    scaled_deltas = []
+    scaled_deltas: list[NDArrays] = []
     for client_delta in deltas:
         scaled_deltas.append([layer * 1.0 / demominator for layer in client_delta])
-    updates = []
+    updates: NDArrays = []
     for i in range(len(deltas[0])):
         tmp = scaled_deltas[0][i]
         for j in range(1, len(deltas)):
-            tmp += scaled_deltas[j][i]
+            tmp = np.add(tmp, scaled_deltas[j][i])
         updates.append(tmp)
-    new_parameters = [(u - v) * 1.0 for u, v in zip(parameters, updates)]
+    new_parameters = [
+        np.multiply(np.subtract(u, v), 1.0)
+        for u, v in zip(parameters, updates)
+    ]
     return new_parameters
 
 
@@ -245,7 +252,12 @@ def _compute_distances(weights: list[NDArrays]) -> NDArray:
     Input: weights - list of weights vectors
     Output: distances - matrix distance_matrix of squared distances between the vectors
     """
-    flat_w = np.array([np.concatenate(p, axis=None).ravel() for p in weights])
+    flat_w = np.array(
+        [
+            np.concatenate(p, axis=None).ravel()  # type: ignore[attr-defined]
+            for p in weights
+        ]
+    )
     distance_matrix = np.zeros((len(weights), len(weights)))
     for i, flat_w_i in enumerate(flat_w):
         for j, flat_w_j in enumerate(flat_w):

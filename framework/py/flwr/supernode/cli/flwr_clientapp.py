@@ -21,8 +21,15 @@ from logging import DEBUG, INFO
 from flwr.common.args import add_args_flwr_app_common
 from flwr.common.constant import CLIENTAPPIO_API_DEFAULT_CLIENT_ADDRESS
 from flwr.common.exit import ExitCode, flwr_exit
-from flwr.common.logger import log, mask_string
+from flwr.common.logger import log
 from flwr.supernode.runtime.run_clientapp import run_clientapp
+
+
+def mask_string(value: str) -> str:
+    """Mask a string, keeping only the first and last characters."""
+    if len(value) <= 2:
+        return value
+    return value[0] + "*" * (len(value) - 2) + value[-1]
 
 
 def flwr_clientapp() -> None:

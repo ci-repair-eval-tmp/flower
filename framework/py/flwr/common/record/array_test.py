@@ -75,8 +75,8 @@ class TestArray(unittest.TestCase):
 
         # Execute
         array_instance = Array(
-            dtype=str(original_array.dtype),
-            shape=tuple(original_array.shape),
+            dtype=str(original_array.dtype),  # type: ignore[attr-defined]
+            shape=tuple(original_array.shape),  # type: ignore[attr-defined]
             stype=SType.NUMPY,
             data=buffer,
         )
@@ -105,13 +105,19 @@ class TestArray(unittest.TestCase):
         original_array = np.array([1, 2, 3], dtype=np.float32)
 
         # Execute
-        array_instance = Array.from_numpy_ndarray(original_array)
+        array_instance: Array = Array.from_numpy_ndarray(original_array)
         buffer = BytesIO(array_instance.data)
         deserialized_array = np.load(buffer, allow_pickle=False)
 
         # Assert
-        self.assertEqual(array_instance.dtype, str(original_array.dtype))
-        self.assertEqual(array_instance.shape, tuple(original_array.shape))
+        self.assertEqual(
+            array_instance.dtype,
+            str(original_array.dtype),  # type: ignore[attr-defined]
+        )
+        self.assertEqual(
+            array_instance.shape,
+            tuple(original_array.shape),  # type: ignore[attr-defined]
+        )
         self.assertEqual(array_instance.stype, SType.NUMPY)
         np.testing.assert_array_equal(deserialized_array, original_array)
 
