@@ -55,10 +55,15 @@ def aggregate_inplace(results: list[tuple[ClientProxy, FitRes]]) -> NDArrays:
     def _try_inplace(
         x: NDArray, y: Union[NDArray, np.float64], np_binary_op: np.ufunc
     ) -> NDArray:
-        return (  # type: ignore[no-any-return]
-            np_binary_op(x, y, out=x)
-            if np.can_cast(y, x.dtype, casting="same_kind")
-            else np_binary_op(x, np.array(y, x.dtype), out=x)
+        x_array = np.asarray(x)
+        return np.asarray(
+            np_binary_op(
+                x_array,
+                y
+                if np.can_cast(y, x_array.dtype, casting="same_kind")
+                else np.array(y, x_array.dtype),
+                out=x_array,
+            )
         )
 
     # Let's do in-place aggregation
@@ -104,11 +109,11 @@ def aggregate_krum(
     weights = [weights for weights, _ in results]
 
     # Compute distances between vectors
-    distance_matrix = _compute_distances(weights)
+    distance_matrix = np.asarray(_compute_distances(weights))
 
     # For each client, take the n-f-2 closest parameters vectors
     num_closest = max(1, len(weights) - num_malicious - 2)
-    closest_indices = []
+    closest_indices: list[list[int]] = []
     for distance in distance_matrix:
         closest_indices.append(
             np.argsort(distance)[1 : num_closest + 1].tolist()  # noqa: E203
@@ -124,11 +129,11 @@ def aggregate_krum(
     if to_keep > 0:
         # Choose to_keep clients and return their average (MultiKrum)
         best_indices = np.argsort(scores)[::-1][len(scores) - to_keep :]  # noqa: E203
-        best_results = [results[i] for i in best_indices]
+        best_results = [results[int(i)] for i in best_indices]
         return aggregate(best_results)
 
     # Return the model parameters that minimize the score (Krum)
-    return weights[np.argmin(scores)]
+    return weights[int(np.argmin(scores))]
 
 
 # pylint: disable=too-many-locals
@@ -226,16 +231,19 @@ def aggregate_qffl(
 ) -> NDArrays:
     """Compute weighted average based on Q-FFL paper."""
     demominator: float = np.sum(np.asarray(hs_fll))
-    scaled_deltas = []
+    scaled_deltas: list[NDArrays] = []
     for client_delta in deltas:
         scaled_deltas.append([layer * 1.0 / demominator for layer in client_delta])
-    updates = []
+    updates: NDArrays = []
     for i in range(len(deltas[0])):
         tmp = scaled_deltas[0][i]
         for j in range(1, len(deltas)):
-            tmp += scaled_deltas[j][i]
+            tmp = np.asarray(np.add(tmp, scaled_deltas[j][i]))
         updates.append(tmp)
-    new_parameters = [(u - v) * 1.0 for u, v in zip(parameters, updates)]
+    new_parameters: NDArrays = [
+        np.asarray(np.multiply(np.subtract(u, v), 1.0))
+        for u, v in zip(parameters, updates)
+    ]
     return new_parameters
 
 
@@ -366,7 +374,7 @@ def _aggregate_n_closest_weights(
             other_weights_layer = other_w[layer_id]
             other_weights_layer_list.append(other_weights_layer)
         other_weights_layer_np = np.array(other_weights_layer_list)
-        diff_np = np.abs(layer_weights - other_weights_layer_np)
+        diff_np = np.abs(np.subtract(np.asarray(layer_weights), other_weights_layer_np))
         # Create indices of the smallest differences
         # We do not need the exact order but just the beta closest weights
         # therefore np.argpartition is used instead of np.argsort

@@ -21,19 +21,19 @@ import numpy as np
 from numpy.typing import DTypeLike, NDArray
 
 
-def factor_combine(factor: int, parameters: list[NDArray[Any]]) -> list[NDArray[Any]]:
+def factor_combine(factor: int, parameters: list[NDArray]) -> list[NDArray]:
     """Combine factor with parameters."""
     return [np.array([factor])] + parameters
 
 
 def factor_extract(
-    parameters: list[NDArray[Any]],
-) -> tuple[int, list[NDArray[Any]]]:
+    parameters: list[NDArray],
+) -> tuple[int, list[NDArray]]:
     """Extract factor from parameters."""
     return parameters[0][0], parameters[1:]
 
 
-def get_parameters_shape(parameters: list[NDArray[Any]]) -> list[tuple[int, ...]]:
+def get_parameters_shape(parameters: list[NDArray]) -> list[tuple[int, ...]]:
     """Get dimensions of each NDArray in parameters."""
     return [arr.shape for arr in parameters]
 
@@ -53,8 +53,8 @@ def parameters_addition(
 
 
 def parameters_subtraction(
-    parameters1: list[NDArray[Any]], parameters2: list[NDArray[Any]]
-) -> list[NDArray[Any]]:
+    parameters1: list[NDArray], parameters2: list[NDArray]
+) -> list[NDArray]:
     """Subtract parameters from the other parameters."""
     return [parameters1[idx] - parameters2[idx] for idx in range(len(parameters1))]
 
