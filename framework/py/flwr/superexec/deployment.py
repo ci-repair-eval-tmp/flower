@@ -17,4 +17,6 @@
 
 from flwr.superlink.executor import DeploymentEngine
 
-executor = DeploymentEngine()
+def load_executor() -> DeploymentEngine:
+    """Load the executor."""
+    return DeploymentEngine()

@@ -159,7 +159,7 @@ class FedAvgM(FedAvg):
 
             # remember that updates are the opposite of gradients
             pseudo_gradient: NDArrays = [
-                x - y
+                x - y  # type: ignore[operator]
                 for x, y in zip(
                     parameters_to_ndarrays(self.initial_parameters), fedavg_result
                 )
