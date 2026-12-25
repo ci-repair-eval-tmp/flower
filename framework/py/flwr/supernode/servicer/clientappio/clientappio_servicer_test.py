@@ -63,7 +63,7 @@ class TestClientAppIoServicer(unittest.TestCase):
             fab=fab_to_proto(mock_fab),
         )
         self.mock_stub.PullMessage.return_value = PullAppMessagesResponse(
-            messages_list=[message_to_proto(mock_message)]
+            message_object_trees=[message_to_proto(mock_message)]
         )
         self.mock_stub.PullClientAppInputs.return_value = mock_response
 
