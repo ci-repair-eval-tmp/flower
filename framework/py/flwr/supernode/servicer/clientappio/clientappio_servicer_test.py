@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import Mock
 
 from flwr.common import Context, typing
+from flwr.common.inflatable import get_all_nested_objects, get_object_tree
 from flwr.common.message import make_message
 from flwr.common.serde import fab_to_proto, message_to_proto
 from flwr.common.serde_test import RecordMaker
@@ -27,7 +28,10 @@ from flwr.proto.appio_pb2 import (  # pylint:disable=E0611
     PullAppMessagesResponse,
     PushAppOutputsResponse,
 )
-from flwr.proto.message_pb2 import Context as ProtoContext  # pylint:disable=E0611
+from flwr.proto.message_pb2 import (  # pylint:disable=E0611
+    Context as ProtoContext,
+    PullObjectResponse,
+)
 from flwr.proto.run_pb2 import Run as ProtoRun  # pylint:disable=E0611
 from flwr.supernode.runtime.run_clientapp import (
     pull_clientappinputs,
@@ -53,6 +57,7 @@ class TestClientAppIoServicer(unittest.TestCase):
             metadata=self.maker.metadata(),
             content=self.maker.recorddict(3, 2, 1),
         )
+        mock_message.metadata.__dict__["_message_id"] = mock_message.object_id
         mock_fab = typing.Fab(
             hash_str="abc123#$%",
             content=b"\xf3\xf5\xf8\x98",
@@ -63,7 +68,16 @@ class TestClientAppIoServicer(unittest.TestCase):
             fab=fab_to_proto(mock_fab),
         )
         self.mock_stub.PullMessage.return_value = PullAppMessagesResponse(
-            messages_list=[message_to_proto(mock_message)]
+            messages_list=[message_to_proto(mock_message)],
+            message_object_trees=[get_object_tree(mock_message)],
+        )
+        object_store = {
+            k: v.deflate() for k, v in get_all_nested_objects(mock_message).items()
+        }
+        self.mock_stub.PullObject.side_effect = lambda req: PullObjectResponse(
+            object_found=True,
+            object_available=True,
+            object_content=object_store[req.object_id],
         )
         self.mock_stub.PullClientAppInputs.return_value = mock_response
 
