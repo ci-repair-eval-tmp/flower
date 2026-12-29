@@ -17,6 +17,7 @@
 
 import tempfile
 import unittest
+from hashlib import sha256
 from typing import Optional
 
 import grpc
@@ -31,7 +32,13 @@ from flwr.common.constant import (
 from flwr.common.serde import context_to_proto, message_from_proto, run_status_to_proto
 from flwr.common.serde_test import RecordMaker
 from flwr.common.typing import RunStatus
-from flwr.proto.message_pb2 import Message as ProtoMessage  # pylint: disable=E0611
+from flwr.proto.message_pb2 import (  # pylint: disable=E0611
+    Message as ProtoMessage,
+    PullObjectRequest,
+    PullObjectResponse,
+    PushObjectRequest,
+    PushObjectResponse,
+)
 from flwr.proto.run_pb2 import (  # pylint: disable=E0611
     UpdateRunStatusRequest,
     UpdateRunStatusResponse,
@@ -148,6 +155,16 @@ class TestServerAppIoServicer(unittest.TestCase):  # pylint: disable=R0902
             "/flwr.proto.ServerAppIo/UpdateRunStatus",
             request_serializer=UpdateRunStatusRequest.SerializeToString,
             response_deserializer=UpdateRunStatusResponse.FromString,
+        )
+        self._push_object = self._channel.unary_unary(
+            "/flwr.proto.ServerAppIo/PushObject",
+            request_serializer=PushObjectRequest.SerializeToString,
+            response_deserializer=PushObjectResponse.FromString,
+        )
+        self._pull_object = self._channel.unary_unary(
+            "/flwr.proto.ServerAppIo/PullObject",
+            request_serializer=PullObjectRequest.SerializeToString,
+            response_deserializer=PullObjectResponse.FromString,
         )
 
     def tearDown(self) -> None:
@@ -477,3 +494,39 @@ class TestServerAppIoServicer(unittest.TestCase):  # pylint: disable=R0902
             self._update_run_status.with_call(request=request)
         assert e.exception.code() == grpc.StatusCode.PERMISSION_DENIED
         assert e.exception.details() == self.status_to_msg[run_status.status]
+
+    def test_successful_push_object(self) -> None:
+        """Test `PushObject` success."""
+        # Prepare
+        object_content = b"test object content"
+        object_id = sha256(object_content).hexdigest()
+        request = PushObjectRequest(
+            object_id=object_id, object_content=object_content
+        )
+
+        # Execute
+        response, call = self._push_object.with_call(request=request)
+
+        # Assert
+        assert isinstance(response, PushObjectResponse)
+        assert grpc.StatusCode.OK == call.code()
+
+    def test_successful_pull_object(self) -> None:
+        """Test `PullObject` success."""
+        # Prepare
+        object_content = b"test object content"
+        object_id = sha256(object_content).hexdigest()
+        push_request = PushObjectRequest(
+            object_id=object_id, object_content=object_content
+        )
+        self._push_object.with_call(request=push_request)
+
+        # Execute
+        pull_request = PullObjectRequest(object_id=object_id)
+        response, call = self._pull_object.with_call(request=pull_request)
+
+        # Assert
+        assert isinstance(response, PullObjectResponse)
+        assert response.object_id == object_id
+        assert response.object_content == object_content
+        assert grpc.StatusCode.OK == call.code()
