@@ -44,6 +44,12 @@ from flwr.proto.log_pb2 import (  # pylint: disable=E0611
     PushLogsRequest,
     PushLogsResponse,
 )
+from flwr.proto.message_pb2 import (  # pylint: disable=E0611
+    PullObjectRequest,
+    PullObjectResponse,
+    PushObjectRequest,
+    PushObjectResponse,
+)
 from flwr.proto.node_pb2 import Node  # pylint: disable=E0611
 from flwr.proto.run_pb2 import (  # pylint: disable=E0611
     CreateRunRequest,
@@ -361,6 +367,37 @@ class ServerAppIoServicer(serverappio_pb2_grpc.ServerAppIoServicer):
             for run_id, run_status in run_statuses.items()
         }
         return GetRunStatusResponse(run_status_dict=run_status_dict)
+
+    def PushObject(
+        self, request: PushObjectRequest, context: grpc.ServicerContext
+    ) -> PushObjectResponse:
+        """Push an object to the object store."""
+        log(DEBUG, "ServerAppIoServicer.PushObject")
+        ffs: Ffs = self.ffs_factory.ffs()
+
+        # Store object content and verify that the provided object_id is its hash
+        object_id = ffs.put(request.object_content, {})
+        _raise_if(
+            validation_error=object_id != request.object_id,
+            request_name="PushObject",
+            detail=f"object ID ({request.object_id}) doesn't match the content hash",
+        )
+        return PushObjectResponse()
+
+    def PullObject(
+        self, request: PullObjectRequest, context: grpc.ServicerContext
+    ) -> PullObjectResponse:
+        """Pull an object from the object store."""
+        log(DEBUG, "ServerAppIoServicer.PullObject")
+        ffs: Ffs = self.ffs_factory.ffs()
+
+        # Retrieve object content from the object store
+        if result := ffs.get(request.object_id):
+            return PullObjectResponse(
+                object_id=request.object_id, object_content=result[0]
+            )
+
+        raise ValueError(f"Found no object with ID: {request.object_id}")
 
 
 def _raise_if(validation_error: bool, request_name: str, detail: str) -> None:
