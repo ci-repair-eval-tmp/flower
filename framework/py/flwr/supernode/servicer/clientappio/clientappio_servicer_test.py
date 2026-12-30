@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import Mock
 
 from flwr.common import Context, typing
+from flwr.common.inflatable import get_all_nested_objects, get_object_tree
 from flwr.common.message import make_message
 from flwr.common.serde import fab_to_proto, message_to_proto
 from flwr.common.serde_test import RecordMaker
@@ -27,7 +28,11 @@ from flwr.proto.appio_pb2 import (  # pylint:disable=E0611
     PullAppMessagesResponse,
     PushAppOutputsResponse,
 )
-from flwr.proto.message_pb2 import Context as ProtoContext  # pylint:disable=E0611
+from flwr.proto.message_pb2 import (  # pylint:disable=E0611
+    Context as ProtoContext,
+    PullObjectRequest,
+    PullObjectResponse,
+)
 from flwr.proto.run_pb2 import Run as ProtoRun  # pylint:disable=E0611
 from flwr.supernode.runtime.run_clientapp import (
     pull_clientappinputs,
@@ -62,8 +67,23 @@ class TestClientAppIoServicer(unittest.TestCase):
             run=ProtoRun(run_id=61016, fab_id="mock/mock", fab_version="v1.0.0"),
             fab=fab_to_proto(mock_fab),
         )
+        # Prepare: Populate the mock object store with the message object tree
+        mock_store = {
+            obj_id: obj.deflate()
+            for obj_id, obj in get_all_nested_objects(mock_message).items()
+        }
+
+        def pull_object(request: PullObjectRequest) -> PullObjectResponse:
+            return PullObjectResponse(
+                object_content=mock_store[request.object_id],
+                object_found=True,
+                object_available=True,
+            )
+
+        self.mock_stub.PullObject.side_effect = pull_object
         self.mock_stub.PullMessage.return_value = PullAppMessagesResponse(
-            messages_list=[message_to_proto(mock_message)]
+            messages_list=[message_to_proto(mock_message)],
+            message_object_trees=[get_object_tree(mock_message)],
         )
         self.mock_stub.PullClientAppInputs.return_value = mock_response
 
