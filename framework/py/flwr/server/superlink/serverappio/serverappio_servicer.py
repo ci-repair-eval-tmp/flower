@@ -44,6 +44,12 @@ from flwr.proto.log_pb2 import (  # pylint: disable=E0611
     PushLogsRequest,
     PushLogsResponse,
 )
+from flwr.proto.message_pb2 import (  # pylint: disable=E0611
+    PullObjectRequest,
+    PullObjectResponse,
+    PushObjectRequest,
+    PushObjectResponse,
+)
 from flwr.proto.node_pb2 import Node  # pylint: disable=E0611
 from flwr.proto.run_pb2 import (  # pylint: disable=E0611
     CreateRunRequest,
@@ -346,6 +352,28 @@ class ServerAppIoServicer(serverappio_pb2_grpc.ServerAppIoServicer):
         merged_logs = "".join(request.logs)
         state.add_serverapp_log(request.run_id, merged_logs)
         return PushLogsResponse()
+
+    def PushObject(
+        self, request: PushObjectRequest, context: grpc.ServicerContext
+    ) -> PushObjectResponse:
+        """Push Object."""
+        log(DEBUG, "ServerAppIoServicer.PushObject")
+        ffs: Ffs = self.ffs_factory.ffs()
+        ffs.put(request.object_content, {})
+        return PushObjectResponse()
+
+    def PullObject(
+        self, request: PullObjectRequest, context: grpc.ServicerContext
+    ) -> PullObjectResponse:
+        """Pull Object."""
+        log(DEBUG, "ServerAppIoServicer.PullObject")
+        ffs: Ffs = self.ffs_factory.ffs()
+        if result := ffs.get(request.object_id):
+            content, _ = result
+            return PullObjectResponse(
+                object_id=request.object_id, object_content=content
+            )
+        raise ValueError(f"Found no object with ID: {request.object_id}")
 
     def GetRunStatus(
         self, request: GetRunStatusRequest, context: grpc.ServicerContext
