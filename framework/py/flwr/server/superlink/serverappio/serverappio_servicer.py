@@ -44,6 +44,12 @@ from flwr.proto.log_pb2 import (  # pylint: disable=E0611
     PushLogsRequest,
     PushLogsResponse,
 )
+from flwr.proto.message_pb2 import (  # pylint: disable=E0611
+    PullObjectRequest,
+    PullObjectResponse,
+    PushObjectRequest,
+    PushObjectResponse,
+)
 from flwr.proto.node_pb2 import Node  # pylint: disable=E0611
 from flwr.proto.run_pb2 import (  # pylint: disable=E0611
     CreateRunRequest,
@@ -346,6 +352,46 @@ class ServerAppIoServicer(serverappio_pb2_grpc.ServerAppIoServicer):
         merged_logs = "".join(request.logs)
         state.add_serverapp_log(request.run_id, merged_logs)
         return PushLogsResponse()
+
+    def PushObject(
+        self, request: PushObjectRequest, context: grpc.ServicerContext
+    ) -> PushObjectResponse:
+        """Push an object to the Ffs."""
+        log(DEBUG, "ServerAppIoServicer.PushObject")
+
+        # Init access to Ffs
+        ffs: Ffs = self.ffs_factory.ffs()
+
+        # Store object and obtain its content-addressed ID
+        object_id = ffs.put(request.object_content, {})
+
+        # Raise an exception if the object ID does not match the object content
+        _raise_if(
+            validation_error=object_id != request.object_id,
+            request_name="PushObject",
+            detail="Object ID does not match the hash of the object content",
+        )
+
+        return PushObjectResponse()
+
+    def PullObject(
+        self, request: PullObjectRequest, context: grpc.ServicerContext
+    ) -> PullObjectResponse:
+        """Pull an object from the Ffs."""
+        log(DEBUG, "ServerAppIoServicer.PullObject")
+
+        # Init access to Ffs
+        ffs: Ffs = self.ffs_factory.ffs()
+
+        # Retrieve object
+        result = ffs.get(request.object_id)
+        if result is None:
+            raise ValueError(f"Found no object with ID: {request.object_id}")
+        object_content = result[0]
+
+        return PullObjectResponse(
+            object_id=request.object_id, object_content=object_content
+        )
 
     def GetRunStatus(
         self, request: GetRunStatusRequest, context: grpc.ServicerContext
