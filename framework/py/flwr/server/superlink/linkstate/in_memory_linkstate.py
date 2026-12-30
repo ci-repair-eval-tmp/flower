@@ -79,6 +79,7 @@ class InMemoryLinkState(LinkState):  # pylint: disable=R0902,R0904
         self.message_ins_store: dict[UUID, Message] = {}
         self.message_res_store: dict[UUID, Message] = {}
         self.message_ins_id_to_message_res_id: dict[UUID, UUID] = {}
+        self.object_store: dict[str, bytes] = {}
 
         self.node_public_keys: set[bytes] = set()
 
@@ -313,6 +314,16 @@ class InMemoryLinkState(LinkState):  # pylint: disable=R0902,R0904
                     message_id_list.add(message_id)
 
         return message_id_list
+
+    def set_object(self, object_id: str, object_content: bytes) -> None:
+        """Set the object with the specified `object_id`."""
+        with self.lock:
+            self.object_store[object_id] = object_content
+
+    def get_object(self, object_id: str) -> Optional[bytes]:
+        """Get the object with the specified `object_id`."""
+        with self.lock:
+            return self.object_store.get(object_id)
 
     def num_message_ins(self) -> int:
         """Calculate the number of instruction Messages in store.

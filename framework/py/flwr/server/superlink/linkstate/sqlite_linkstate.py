@@ -167,6 +167,13 @@ CREATE TABLE IF NOT EXISTS message_res(
 );
 """
 
+SQL_CREATE_TABLE_OBJECTS = """
+CREATE TABLE IF NOT EXISTS objects(
+    object_id               TEXT PRIMARY KEY,
+    object_content          BLOB
+);
+"""
+
 DictOrTuple = Union[tuple[Any, ...], dict[str, Any]]
 
 
@@ -214,6 +221,7 @@ class SqliteLinkState(LinkState):  # pylint: disable=R0904
         cur.execute(SQL_CREATE_TABLE_CONTEXT)
         cur.execute(SQL_CREATE_TABLE_MESSAGE_INS)
         cur.execute(SQL_CREATE_TABLE_MESSAGE_RES)
+        cur.execute(SQL_CREATE_TABLE_OBJECTS)
         cur.execute(SQL_CREATE_TABLE_NODE)
         cur.execute(SQL_CREATE_TABLE_PUBLIC_KEY)
         cur.execute(SQL_CREATE_INDEX_ONLINE_UNTIL)
@@ -599,6 +607,27 @@ class SqliteLinkState(LinkState):  # pylint: disable=R0904
             rows = self.conn.execute(query, data).fetchall()
 
         return {UUID(row["message_id"]) for row in rows}
+
+    def set_object(self, object_id: str, object_content: bytes) -> None:
+        """Set the object with the specified `object_id`."""
+        query = """
+            INSERT OR REPLACE INTO objects (object_id, object_content)
+            VALUES (:object_id, :object_content);
+        """
+        data = {"object_id": object_id, "object_content": object_content}
+        self.query(query, data)
+
+    def get_object(self, object_id: str) -> Optional[bytes]:
+        """Get the object with the specified `object_id`."""
+        query = """
+            SELECT object_content
+            FROM objects
+            WHERE object_id = :object_id;
+        """
+        data = {"object_id": object_id}
+        rows = self.query(query, data)
+
+        return cast(bytes, rows[0]["object_content"]) if rows else None
 
     def create_node(self, heartbeat_interval: float) -> int:
         """Create, store in the link state, and return `node_id`."""

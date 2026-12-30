@@ -128,6 +128,33 @@ class LinkState(abc.ABC):  # pylint: disable=R0904
         """Get all instruction Message IDs for the given run_id."""
 
     @abc.abstractmethod
+    def set_object(self, object_id: str, object_content: bytes) -> None:
+        """Set the object with the specified `object_id` in the link state.
+
+        Parameters
+        ----------
+        object_id : str
+            The identifier of the object.
+        object_content : bytes
+            The serialized content of the object.
+        """
+
+    @abc.abstractmethod
+    def get_object(self, object_id: str) -> Optional[bytes]:
+        """Get the object with the specified `object_id` from the link state.
+
+        Parameters
+        ----------
+        object_id : str
+            The identifier of the object.
+
+        Returns
+        -------
+        Optional[bytes]
+            The serialized content of the object if it exists; otherwise, `None`.
+        """
+
+    @abc.abstractmethod
     def create_node(self, heartbeat_interval: float) -> int:
         """Create, store in the link state, and return `node_id`."""
 

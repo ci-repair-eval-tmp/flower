@@ -473,6 +473,20 @@ class StateTest(unittest.TestCase):
         self.assertEqual(len(bad_result), 0)
         self.assertSetEqual(result, expected_message_ids)
 
+    def test_set_and_get_object(self) -> None:
+        """Test set_object and get_object."""
+        # Prepare
+        state = self.state_factory()
+        object_id = "mock-object-id"
+        object_content = b"mock-object-content"
+
+        # Execute
+        state.set_object(object_id, object_content)
+
+        # Assert
+        assert state.get_object(object_id) == object_content
+        assert state.get_object("unknown-object-id") is None
+
     # Init tests
     def test_init_state(self) -> None:
         """Test that state is initialized correctly."""
@@ -1415,7 +1429,7 @@ class SqliteInMemoryStateTest(StateTest, unittest.TestCase):
         result = state.query("SELECT name FROM sqlite_schema;")
 
         # Assert
-        assert len(result) == 15
+        assert len(result) == 17
 
 
 class SqliteFileBasedTest(StateTest, unittest.TestCase):
@@ -1440,7 +1454,7 @@ class SqliteFileBasedTest(StateTest, unittest.TestCase):
         result = state.query("SELECT name FROM sqlite_schema;")
 
         # Assert
-        assert len(result) == 15
+        assert len(result) == 17
 
 
 if __name__ == "__main__":
