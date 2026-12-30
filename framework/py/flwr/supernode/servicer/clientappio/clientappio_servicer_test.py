@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import Mock
 
 from flwr.common import Context, typing
+from flwr.common.inflatable import get_all_nested_objects, get_object_tree
 from flwr.common.message import make_message
 from flwr.common.serde import fab_to_proto, message_to_proto
 from flwr.common.serde_test import RecordMaker
@@ -63,8 +64,19 @@ class TestClientAppIoServicer(unittest.TestCase):
             fab=fab_to_proto(mock_fab),
         )
         self.mock_stub.PullMessage.return_value = PullAppMessagesResponse(
-            messages_list=[message_to_proto(mock_message)]
+            messages_list=[message_to_proto(mock_message)],
+            message_object_trees=[get_object_tree(mock_message)],
         )
+        object_store = {
+            obj_id: obj.deflate()
+            for obj_id, obj in get_all_nested_objects(mock_message).items()
+        }
+        self.mock_stub.PullObject.side_effect = lambda request: Mock(
+            object_found=True,
+            object_available=True,
+            object_content=object_store[request.object_id],
+        )
+        self.mock_stub.ConfirmMessageReceived.return_value = Mock()
         self.mock_stub.PullClientAppInputs.return_value = mock_response
 
         # Execute
