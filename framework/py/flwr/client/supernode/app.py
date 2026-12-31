@@ -44,7 +44,11 @@ from flwr.common.exit_handlers import register_exit_handlers
 from flwr.common.logger import log
 
 from ..clientapp.utils import get_load_client_app_fn
-from ..start_client_internal import start_client_internal
+from ..start_client_internal import (
+    ClientAppConfig,
+    ConnectionConfig,
+    start_client_internal,
+)
 
 
 def run_supernode() -> None:
@@ -82,19 +86,23 @@ def run_supernode() -> None:
 
     start_client_internal(
         server_address=args.superlink,
-        load_client_app_fn=load_fn,
-        transport=args.transport,
-        root_certificates=root_certificates,
-        insecure=args.insecure,
-        authentication_keys=authentication_keys,
-        max_retries=args.max_retries,
-        max_wait_time=args.max_wait_time,
         node_config=parse_config_args(
             [args.node_config] if args.node_config else args.node_config
         ),
-        flwr_path=args.flwr_dir,
-        isolation=args.isolation,
-        clientappio_api_address=args.clientappio_api_address,
+        client_app_config=ClientAppConfig(
+            load_client_app_fn=load_fn,
+            flwr_path=args.flwr_dir,
+            isolation=args.isolation,
+            clientappio_api_address=args.clientappio_api_address,
+        ),
+        connection_config=ConnectionConfig(
+            transport=args.transport,
+            root_certificates=root_certificates,
+            insecure=args.insecure,
+            authentication_keys=authentication_keys,
+            max_retries=args.max_retries,
+            max_wait_time=args.max_wait_time,
+        ),
     )
 
 
